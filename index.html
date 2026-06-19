@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  
+  <!-- PWA Requirements -->
+  <title>Home Evolution</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#10b981">
+  <!-- iOS Support -->
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HomeEvo">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; -webkit-tap-highlight-color: transparent; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .animate-fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body class="bg-gray-100 pb-24">
+
+  <div class="max-w-md mx-auto bg-white min-h-screen shadow-lg relative">
+    
+    <!-- PWA Install Banner (Hidden by default, shown if install is available) -->
+    <button id="install-btn" class="hidden w-full bg-emerald-600 text-white text-xs font-bold py-2 shadow-md flex justify-center items-center gap-2">
+      📲 Add "Home Evolution" to Home Screen
+    </button>
+
+    <!-- Sticky Header & Vision Meter -->
+    <div class="sticky top-0 bg-white z-40 pt-6 pb-4 px-6 border-b border-gray-100 shadow-sm">
+      <div class="flex justify-between items-center mb-4">
+        <h1 class="text-2xl font-bold tracking-tight text-gray-800 flex items-center gap-2">
+          <img src="icon.svg" class="w-8 h-8 rounded-full bg-emerald-50 p-1" alt="Logo">
+          Home Evolution
+        </h1>
+      </div>
+      
+      <div class="mb-1 flex justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider">
+        <span>Project Vision Meter</span>
+        <span id="vision-meter-text">0%</span>
+      </div>
+      <div class="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
+        <div id="vision-meter-bar" class="bg-emerald-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+      <p class="text-[11px] text-gray-400 italic">Tracking Renovation Steps & Material Procurement.</p>
+    </div>
+
+    <!-- Main Content Area -->
+    <div id="app-content" class="p-6"></div>
+
+    <!-- Bottom Navigation -->
+    <div class="fixed bottom-0 w-full max-w-md bg-white border-t border-gray-100 flex justify-around items-center pb-safe pt-2 pb-4 px-2 z-50 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+      <button onclick="switchTab('daily')" id="nav-daily" class="nav-btn flex flex-col items-center p-2 min-w-[64px] rounded-lg transition-colors text-gray-400">
+        <span class="text-xl mb-1">🔋</span>
+        <span class="text-[10px] font-semibold tracking-wide">Daily</span>
+      </button>
+      <button onclick="switchTab('projects')" id="nav-projects" class="nav-btn flex flex-col items-center p-2 min-w-[64px] rounded-lg transition-colors text-gray-400">
+        <span class="text-xl mb-1">🛠️</span>
+        <span class="text-[10px] font-semibold tracking-wide">Projects</span>
+      </button>
+      <button onclick="switchTab('supplies')" id="nav-supplies" class="nav-btn flex flex-col items-center p-2 min-w-[64px] rounded-lg transition-colors text-gray-400">
+        <span class="text-xl mb-1">🛒</span>
+        <span class="text-[10px] font-semibold tracking-wide">Supplies</span>
+      </button>
+      <button onclick="switchTab('gallery')" id="nav-gallery" class="nav-btn flex flex-col items-center p-2 min-w-[64px] rounded-lg transition-colors text-gray-400">
+        <span class="text-xl mb-1">📸</span>
+        <span class="text-[10px] font-semibold tracking-wide">Gallery</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    // --- PWA Service Worker & Install Logic ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW setup failed', err));
+      });
+    }
+
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-btn').classList.remove('hidden');
+    });
+
+    document.getElementById('install-btn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          document.getElementById('install-btn').classList.add('hidden');
+        }
+        deferredPrompt = null;
+      }
+    });
+
+    // --- Pre-set Energy Logic (No Vacuums, Manual Work) ---
+    const tasksMatrix = {
+      'Bathroom': {
+        'Low': ['Wipe the sink basin', 'Change the hand towel & empty tiny bin'],
+        'Med': ['Disinfect the toilet inside and out', 'Sweep the floor', 'Wipe the mirror'],
+        'High': ['Scrub the shower/tub', 'Mop the floor thoroughly', 'Wash all bath mats']
+      },
+      'Bedroom': {
+        'Low': ['Clear one corner of the floor', 'Make the bed'],
+        'Med': ['Pick up and pack away all loose clothes', 'Dust bedside tables', 'Sweep the floor'],
+        'High': ['Strip and wash all bedding', 'Move furniture to sweep/mop under the bed', 'Reorganize the wardrobe']
+      },
+      'Living Room': {
+        'Low': ['Tidy the coffee table', 'Fluff cushions and fold throws'],
+        'Med': ['Sweep the main floor', 'Dust the TV and TV stand'],
+        'High': ['Move couches to sweep/mop behind them', 'Wash curtains/blinds', 'Wipe down skirting boards']
+      },
+      'Kitchen': {
+        'Low': ['Clear the main countertop', 'Take out the kitchen trash'],
+        'Med': ['Wash all dishes', 'Wipe counters and stove top', 'Sweep the floor'],
+        'High': ['Deep clean the fridge shelves', 'Scrub the floor with a mop/brush', 'Wash down cupboard doors']
+      },
+      'Extra Room': {
+        'Low': ['Take out 3 pieces of obvious trash or donate items'],
+        'Med': ['Sort 1 specific box or pile', 'Sweep the cleared pathway'],
+        'High': ['Reorganize shelves', 'Clear 50% of the floor space', 'Wash/mop the floor']
+      }
+    };
+
+    // --- State Management ---
+    let state = {
+      activeTab: 'daily',
+      energyLevel: 'Low',
+      focusRoom: 'Bedroom',
+      dailyTasks: JSON.parse(localStorage.getItem('he_dailyTasks')) || [],
+      projects: JSON.parse(localStorage.getItem('he_projects')) || [],
+      homeSupplies: JSON.parse(localStorage.getItem('he_homeSupplies')) || []
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem('he_dailyTasks', JSON.stringify(state.dailyTasks));
+        localStorage.setItem('he_projects', JSON.stringify(state.projects));
+        localStorage.setItem('he_homeSupplies', JSON.stringify(state.homeSupplies));
+        render();
+      } catch (e) {
+        alert("Storage limit reached! Please delete some old projects.");
+      }
+    }
+
+    // --- Actions: Daily Routine ---
+    function setEnergy(level) { state.energyLevel = level; render(); }
+    function setRoom(room) { state.focusRoom = room; render(); }
+    
+    function generateTasks() {
+      const tasks = tasksMatrix[state.focusRoom][state.energyLevel];
+      state.dailyTasks = tasks.map(t => ({ id: Date.now() + Math.random(), text: t, completed: false }));
+      saveState();
+    }
+    function toggleDailyTask(id) {
+      const t = state.dailyTasks.find(x => x.id === id);
+      if (t) { t.completed = !t.completed; saveState(); }
+    }
+
+    // --- Actions: Projects & Big Wins ---
+    function addProject() {
+      const name = prompt("Enter project name (e.g. Put windows in):");
+      if (name) {
+        state.projects.unshift({
+          id: Date.now(), name, status: 'active', steps: [], materials: [], beforePhoto: null, afterPhoto: null, completedDate: null
+        });
+        saveState();
+      }
+    }
+    function addStep(projectId) {
+      const text = prompt("Action step (e.g. Wash curtains, remove frames):");
+      if (text) {
+        state.projects.find(p => p.id === projectId).steps.push({ id: Date.now(), text, completed: false });
+        saveState();
+      }
+    }
+    function addMaterial(projectId) {
+      const text = prompt("Material name (e.g. Cement, Glass):");
+      if (!text) return;
+      const cost = prompt(`Estimated Cost in Rands for ${text}:`);
+      if (cost) {
+        state.projects.find(p => p.id === projectId).materials.push({ id: Date.now(), text, cost: parseFloat(cost), bought: false });
+        saveState();
+      }
+    }
+    function toggleStep(pId, sId) {
+      const step = state.projects.find(p => p.id === pId).steps.find(s => s.id === sId);
+      if (step) { step.completed = !step.completed; saveState(); }
+    }
+    function toggleMaterial(pId, mId) {
+      const mat = state.projects.find(p => p.id === pId).materials.find(m => m.id === mId);
+      if (mat) { mat.bought = !mat.bought; saveState(); }
+    }
+    function completeProject(projectId) {
+      const p = state.projects.find(x => x.id === projectId);
+      if(confirm(`Are you sure you want to complete "${p.name}"? It will move to the Gallery.`)) {
+        p.status = 'completed';
+        const dateOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+        p.completedDate = new Date().toLocaleDateString('en-ZA', dateOptions); 
+        saveState();
+        switchTab('gallery');
+      }
+    }
+
+    // --- Actions: Supplies ---
+    function addSupply(event) {
+      event.preventDefault();
+      const text = document.getElementById('sup-name').value;
+      const cost = document.getElementById('sup-cost').value || 0;
+      if (text) {
+        state.homeSupplies.push({ id: Date.now(), text, cost: parseFloat(cost), bought: false });
+        saveState();
+      }
+    }
+    function toggleSupply(id) {
+      const sup = state.homeSupplies.find(s => s.id === id);
+      if (sup) { sup.bought = !sup.bought; saveState(); }
+    }
+    function deleteSupply(id) {
+      state.homeSupplies = state.homeSupplies.filter(s => s.id !== id);
+      saveState();
+    }
+
+    // --- Image Compression & Upload ---
+    function handleImageUpload(event, projectId, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 600;
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+          const project = state.projects.find(p => p.id === projectId);
+          if (project) { project[type] = dataUrl; saveState(); }
+        }
+        img.src = e.target.result;
+      }
+      reader.readAsDataURL(file);
+    }
+
+    // --- UI Render Logic ---
+    function switchTab(tab) { state.activeTab = tab; render(); }
+
+    function render() {
+      // 1. Vision Meter Calculation
+      let totalItems = 0; let completedItems = 0;
+      state.projects.filter(p => p.status === 'active').forEach(p => {
+        totalItems += p.steps.length + p.materials.length;
+        completedItems += p.steps.filter(s => s.completed).length + p.materials.filter(m => m.bought).length;
+      });
+      const progress = totalItems === 0 ? 0 : Math.round((completedItems / totalItems) * 100);
+      document.getElementById('vision-meter-text').innerText = `${progress}%`;
+      document.getElementById('vision-meter-bar').style.width = `${progress}%`;
+
+      // 2. Active Tab Styling
+      document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('text-emerald-600'); b.classList.add('text-gray-400'); });
+      document.getElementById(`nav-${state.activeTab}`).classList.remove('text-gray-400');
+      document.getElementById(`nav-${state.activeTab}`).classList.add('text-emerald-600');
+
+      const content = document.getElementById('app-content');
+      let html = '<div class="animate-fade-in">';
+
+      // === TAB: DAILY ===
+      if (state.activeTab === 'daily') {
+        html += `
+          <h2 class="text-lg font-bold text-gray-800 mb-4">🔋 Daily Maintenance</h2>
+          <div class="mb-5">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-2">1. Energy Level Today?</p>
+            <div class="flex gap-2">
+              ${['Low', 'Med', 'High'].map(lvl => `
+                <button onclick="setEnergy('${lvl}')" class="flex-1 py-2 rounded-lg text-sm font-semibold border ${state.energyLevel === lvl ? 'bg-blue-500 text-white border-blue-500 shadow-md' : 'bg-white text-gray-600 border-gray-200'}">${lvl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="mb-6">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-2">2. Focus Room?</p>
+            <div class="flex flex-wrap gap-2">
+              ${Object.keys(tasksMatrix).map(room => `
+                <button onclick="setRoom('${room}')" class="px-3 py-2 rounded-lg text-xs font-semibold border ${state.focusRoom === room ? 'bg-gray-800 text-white border-gray-800 shadow-md' : 'bg-white text-gray-600 border-gray-200'}">${room}</button>
+              `).join('')}
+            </div>
+          </div>
+          <button onclick="generateTasks()" class="w-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold py-3 rounded-xl mb-6 shadow-sm active:scale-95 transition-transform">Generate Plan</button>
+          <h3 class="text-sm font-bold text-gray-700 mb-3">Today's Execution</h3>
+          <div class="space-y-2">
+            ${state.dailyTasks.length === 0 ? '<p class="text-xs text-gray-400 italic">No tasks generated yet.</p>' : ''}
+            ${state.dailyTasks.map(task => `
+              <div onclick="toggleDailyTask(${task.id})" class="flex items-center p-3 rounded-lg border border-gray-100 bg-white shadow-sm cursor-pointer active:scale-95 transition-transform">
+                <div class="w-5 h-5 rounded-full border-2 mr-3 flex items-center justify-center ${task.completed ? 'bg-emerald-500 border-emerald-500' : 'border-gray-300'}">
+                  ${task.completed ? '<span class="text-white text-xs">✓</span>' : ''}
+                </div>
+                <span class="text-sm ${task.completed ? 'text-gray-400 line-through' : 'text-gray-700'}">${task.text}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } 
+      
+      // === TAB: PROJECTS ===
+      else if (state.activeTab === 'projects') {
+        const activeProjects = state.projects.filter(p => p.status === 'active');
+        html += `
+          <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-bold text-gray-800">🛠️ Active Big Wins</h2>
+            <button onclick="addProject()" class="text-xs bg-gray-800 text-white px-3 py-2 rounded-lg font-bold">+ New Project</button>
+          </div>
+          ${activeProjects.length === 0 ? '<p class="text-sm text-gray-400 py-4">No active projects. Start a renovation!</p>' : ''}
+          <div class="space-y-6">
+            ${activeProjects.map(p => {
+              const totalCost = p.materials.reduce((acc, m) => acc + m.cost, 0);
+              const spentCost = p.materials.filter(m => m.bought).reduce((acc, m) => acc + m.cost, 0);
+              return `
+              <div class="bg-white border border-amber-100 shadow-sm rounded-xl overflow-hidden">
+                <div class="bg-amber-50 px-4 py-3 border-b border-amber-100 flex justify-between items-center">
+                  <h3 class="font-bold text-amber-900">${p.name}</h3>
+                  <div class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded">R ${spentCost} / R ${totalCost}</div>
+                </div>
+                <div class="p-4">
+                  <div class="mb-4">
+                    <div class="flex justify-between items-end mb-2">
+                      <h4 class="text-xs font-bold text-gray-500 uppercase">Action Steps</h4>
+                      <button onclick="addStep(${p.id})" class="text-[10px] bg-gray-100 px-2 py-1 rounded text-gray-600 font-bold">+ Add Step</button>
+                    </div>
+                    ${p.steps.length === 0 ? '<p class="text-[10px] text-gray-400 italic mb-2">E.g. Wash curtains...</p>' : ''}
+                    <ul class="space-y-1">
+                      ${p.steps.map(s => `
+                        <li onclick="toggleStep(${p.id}, ${s.id})" class="flex items-center text-sm cursor-pointer ${s.completed ? 'text-gray-400 line-through' : 'text-gray-700'}">
+                          <span class="mr-2 text-lg">${s.completed ? '✅' : '⬜'}</span> ${s.text}
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                  <div class="mb-4 pt-3 border-t border-gray-100">
+                    <div class="flex justify-between items-end mb-2">
+                      <h4 class="text-xs font-bold text-gray-500 uppercase">Materials Needed</h4>
+                      <button onclick="addMaterial(${p.id})" class="text-[10px] bg-amber-100 px-2 py-1 rounded text-amber-800 font-bold">+ Add Material</button>
+                    </div>
+                    <ul class="space-y-1">
+                      ${p.materials.map(m => `
+                        <li onclick="toggleMaterial(${p.id}, ${m.id})" class="flex justify-between items-center text-sm cursor-pointer ${m.bought ? 'text-gray-400 line-through' : 'text-gray-700'}">
+                          <div><span class="mr-2 text-lg">${m.bought ? '✅' : '⬜'}</span> ${m.text}</div>
+                          <div class="font-semibold text-xs">R ${m.cost}</div>
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                  <div class="pt-3 border-t border-gray-100">
+                     <p class="text-xs font-bold text-gray-500 uppercase mb-2">Before Photo</p>
+                     ${p.beforePhoto ? `<img src="${p.beforePhoto}" class="w-full h-24 object-cover rounded border border-gray-200" />` : `<label class="w-full h-16 flex items-center justify-center bg-gray-50 border border-dashed border-gray-300 rounded cursor-pointer"><span class="text-xs text-gray-400">+ Upload Before Photo</span><input type="file" accept="image/*" onchange="handleImageUpload(event, ${p.id}, 'beforePhoto')" class="hidden" /></label>`}
+                  </div>
+                  <button onclick="completeProject(${p.id})" class="w-full mt-4 bg-gray-800 text-white font-bold py-2 rounded-lg text-sm shadow-sm">Mark Project Complete</button>
+                </div>
+              </div>
+            `}).join('')}
+          </div>
+        `;
+      }
+
+      // === TAB: SUPPLIES ===
+      else if (state.activeTab === 'supplies') {
+        const activeProjects = state.projects.filter(p => p.status === 'active');
+        let pendingProjectMaterials = [];
+        activeProjects.forEach(p => { p.materials.filter(m => !m.bought).forEach(m => pendingProjectMaterials.push({ project: p.name, ...m })); });
+        html += `
+          <h2 class="text-lg font-bold text-gray-800 mb-4">🛒 Hardware & Supplies</h2>
+          <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 mb-6">
+            <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wide mb-3">General Cleaning Kits</h3>
+            <form onsubmit="addSupply(event)" class="flex gap-2 mb-4">
+              <input type="text" id="sup-name" placeholder="E.g. Floor Cleaner, Duster" class="flex-1 p-2 text-xs rounded border-blue-200 border focus:outline-none" />
+              <input type="number" id="sup-cost" placeholder="R Cost" class="w-20 p-2 text-xs rounded border-blue-200 border focus:outline-none" />
+              <button type="submit" class="bg-blue-600 text-white px-3 rounded text-xs font-bold">+</button>
+            </form>
+            <ul class="space-y-2">
+              ${state.homeSupplies.length === 0 ? '<p class="text-[10px] text-blue-400">No general supplies needed right now.</p>' : ''}
+              ${state.homeSupplies.map(s => `
+                <li class="text-xs flex justify-between items-center bg-white p-2 rounded shadow-sm border border-blue-50">
+                  <div onclick="toggleSupply(${s.id})" class="flex-1 flex items-center cursor-pointer ${s.bought ? 'line-through text-gray-400' : 'text-gray-700'}">
+                    <span class="mr-2">${s.bought ? '✅' : '⬜'}</span> ${s.text} <span class="ml-2 font-bold text-blue-700">R ${s.cost}</span>
+                  </div>
+                  <button onclick="deleteSupply(${s.id})" class="text-gray-300 hover:text-red-400 ml-2">✕</button>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+          <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Pending Project Materials</h3>
+            <ul class="space-y-2">
+              ${pendingProjectMaterials.length === 0 ? '<p class="text-[10px] text-gray-400">No project materials pending.</p>' : ''}
+              ${pendingProjectMaterials.map(m => `
+                <li class="text-xs flex justify-between items-center bg-white p-2 rounded shadow-sm border border-gray-100">
+                  <div><span class="font-bold text-gray-700">${m.text}</span> <span class="text-[9px] text-gray-400 block">${m.project}</span></div>
+                  <span class="font-bold text-amber-600">R ${m.cost}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        `;
+      }
+
+      // === TAB: GALLERY ===
+      else if (state.activeTab === 'gallery') {
+        const completedProjects = state.projects.filter(p => p.status === 'completed');
+        html += `
+          <h2 class="text-lg font-bold text-gray-800 mb-6">📸 Achievement Gallery</h2>
+          ${completedProjects.length === 0 ? '<p class="text-sm text-gray-400 text-center py-10">Finish a big win project to see it here!</p>' : ''}
+          <div class="space-y-6">
+            ${completedProjects.map(p => {
+              const totalCost = p.materials.reduce((acc, m) => acc + m.cost, 0);
+              return `
+              <div class="bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
+                <div class="bg-gray-800 px-4 py-3 flex justify-between items-center">
+                  <div>
+                    <h3 class="font-bold text-white">${p.name}</h3>
+                    <p class="text-[10px] text-gray-400 mt-0.5">Completed: ${p.completedDate || 'Earlier'}</p>
+                  </div>
+                  <span class="text-xs font-bold text-emerald-400 bg-gray-700 px-2 py-1 rounded">Total: R ${totalCost}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 p-3 bg-gray-50 border-b border-gray-100">
+                  <div class="relative">
+                    <p class="text-[10px] uppercase text-gray-400 font-bold mb-1">Before</p>
+                    ${p.beforePhoto ? `<img src="${p.beforePhoto}" class="w-full h-32 object-cover rounded border border-gray-200" />` : `<div class="w-full h-32 flex items-center justify-center bg-gray-100 border border-gray-200 rounded text-[10px] text-gray-400">No Photo</div>`}
+                  </div>
+                  <div class="relative">
+                    <p class="text-[10px] uppercase text-emerald-500 font-bold mb-1">After</p>
+                    ${p.afterPhoto ? `<img src="${p.afterPhoto}" class="w-full h-32 object-cove
